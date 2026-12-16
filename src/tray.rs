@@ -26,7 +26,9 @@ struct NmTray<const MENU: bool> {
 
 fn logo() -> Vec<ksni::Icon> {
     use resvg::{tiny_skia, usvg};
-    let Ok(tree) = usvg::Tree::from_data(LOGO, &usvg::Options::default()) else {
+    let Ok(tree) =
+        usvg::Tree::from_data(LOGO, &usvg::Options::default(), &usvg::Resolvers::default())
+    else {
         return Vec::new();
     };
     SIZES

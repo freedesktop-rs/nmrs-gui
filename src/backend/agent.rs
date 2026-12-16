@@ -80,6 +80,8 @@ pub async fn run(tx: mpsc::UnboundedSender<SecretEvent>) -> Result<()> {
     }
 }
 
+// zbus 5.19 pushed ConnectionError over clippy limit, drop on zbus 6 (freedesktop-rs/nmrs#578)
+#[allow(clippy::result_large_err)]
 async fn register() -> nmrs::Result<Option<(SecretAgentHandle, mpsc::Receiver<SecretRequest>)>> {
     let result = SecretAgent::builder()
         .with_identifier(IDENTIFIER)
@@ -92,6 +94,8 @@ async fn register() -> nmrs::Result<Option<(SecretAgentHandle, mpsc::Receiver<Se
     }
 }
 
+// zbus 5.19 pushed ConnectionError over clippy limit, drop on zbus 6 (freedesktop-rs/nmrs#578)
+#[allow(clippy::result_large_err)]
 async fn reregister(handle: &SecretAgentHandle) -> nmrs::Result<()> {
     match handle.reregister().await {
         Err(ConnectionError::AgentAlreadyRegistered) => Ok(()),

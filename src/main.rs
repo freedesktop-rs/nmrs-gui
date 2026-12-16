@@ -103,26 +103,26 @@ impl Launcher {
         cx.windows().into_iter().next()
     }
 
-    fn handle(&self, command: Command, cx: &mut App) -> String {
+    fn handle(self: &Rc<Self>, command: Command, cx: &mut App) -> Task<String> {
         match command {
             Command::Show(page) => match self.window(cx) {
-                Some(handle) => self.raise(handle, page, cx),
+                Some(handle) => Task::ready(self.raise(handle, page, cx)),
                 None => self.open(page, cx),
             },
             Command::Hide => match self.window(cx) {
-                Some(handle) => self.hide(handle, cx),
-                None => "ok".into(),
+                Some(handle) => Task::ready(self.hide(handle, cx)),
+                None => Task::ready("ok".into()),
             },
             Command::Toggle(page) => match self.window(cx) {
                 Some(handle) if page.is_some_and(|p| self.page(cx) != Some(p)) => {
-                    self.raise(handle, page, cx)
+                    Task::ready(self.raise(handle, page, cx))
                 }
-                Some(handle) => self.hide(handle, cx),
+                Some(handle) => Task::ready(self.hide(handle, cx)),
                 None => self.open(page, cx),
             },
             Command::Quit => {
                 cx.quit();
-                "ok".into()
+                Task::ready("ok".into())
             }
         }
     }
@@ -131,14 +131,23 @@ impl Launcher {
         self.app.borrow().as_ref().and_then(|app| app.upgrade())
     }
 
-    fn secret(&self, event: SecretEvent, cx: &mut App) {
-        if matches!(event, SecretEvent::Request(..)) {
-            let shown = self.handle(Command::Show(None), cx);
+    fn secret(self: &Rc<Self>, event: SecretEvent, cx: &mut App) -> Task<()> {
+        let shown = match event {
+            SecretEvent::Request(..) => self.handle(Command::Show(None), cx),
+            SecretEvent::Cancelled { .. } => Task::ready("ok".into()),
+        };
+        let launcher = self.clone();
+        cx.spawn(async move |cx| {
+            let shown = shown.await;
             if shown != "ok" {
                 log::warn!("cannot show secret prompt: {shown}");
                 return;
             }
-        }
+            cx.update(|cx| launcher.prompt(event, cx));
+        })
+    }
+
+    fn prompt(&self, event: SecretEvent, cx: &mut App) {
         let (Some(app), Some(handle)) = (self.app(), self.window(cx)) else {
             return;
         };
@@ -183,7 +192,7 @@ impl Launcher {
         }
     }
 
-    fn open(&self, page: Option<Page>, cx: &mut App) -> String {
+    fn open(self: &Rc<Self>, page: Option<Page>, cx: &mut App) -> Task<String> {
         let mut store = Store::new(self.config_path.clone());
         let (mut config, config_error): (config::Config, _) = match store.load() {
             Ok(config) => (config, None),
@@ -202,7 +211,7 @@ impl Launcher {
                 title: Some("nmrs".into()),
                 ..Default::default()
             }),
-            window_bounds: Some(WindowBounds::centered(size, cx)),
+            window_bounds: Some(WindowBounds::centered(None, size, cx)),
             window_min_size: Some(gpui_kit::size(px(360.), px(420.))),
             window_background: if config.appearance.opacity < 1.0 {
                 WindowBackgroundAppearance::Transparent
@@ -227,13 +236,14 @@ impl Launcher {
                 app
             })
         });
-        match opened {
+        let launcher = self.clone();
+        cx.spawn(async move |_| match opened.await {
             Ok((_, app)) => {
-                *self.app.borrow_mut() = Some(app.downgrade());
+                *launcher.app.borrow_mut() = Some(app.downgrade());
                 "ok".into()
             }
             Err(err) => format!("error: failed to open window: {err}"),
-        }
+        })
     }
 }
 
@@ -305,12 +315,15 @@ fn main() -> anyhow::Result<()> {
             }
 
             if !resident.load(Ordering::Relaxed) {
-                let reply = launcher.open(page, cx);
-                if reply != "ok" {
-                    eprintln!("{reply}");
-                    cx.quit();
-                    return;
-                }
+                let opened = launcher.open(page, cx);
+                cx.spawn(async move |cx| {
+                    let reply = opened.await;
+                    if reply != "ok" {
+                        eprintln!("{reply}");
+                        cx.update(|cx| cx.quit());
+                    }
+                })
+                .detach();
             }
 
             let closed = launcher.clone();
@@ -325,7 +338,7 @@ fn main() -> anyhow::Result<()> {
                 let prompter = launcher.clone();
                 cx.spawn(async move |cx| {
                     while let Some(event) = secrets.next().await {
-                        cx.update(|cx| prompter.secret(event, cx));
+                        cx.update(|cx| prompter.secret(event, cx)).await;
                     }
                 })
                 .detach();
@@ -335,7 +348,7 @@ fn main() -> anyhow::Result<()> {
             cx.spawn(async move |cx| {
                 let mut requests = futures::stream::select(requests, tray_rx);
                 while let Some((command, reply)) = requests.next().await {
-                    let result = cx.update(|cx| served.handle(command, cx));
+                    let result = cx.update(|cx| served.handle(command, cx)).await;
                     let _ = reply.send(result);
                 }
             })

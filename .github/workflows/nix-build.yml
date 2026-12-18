@@ -27,5 +27,7 @@ jobs:
 
       - uses: cachix/install-nix-action@v32
 
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+
       - name: Check flake
         run: nix flake check -L

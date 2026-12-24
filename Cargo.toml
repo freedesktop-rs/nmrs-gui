@@ -38,5 +38,5 @@ futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 toml = "1.0"
 serde_json = "1"
-ksni = { version = "0.3.7", default-features = false, features = ["async-io", "blocking"] }
+ksni = { version = "0.4.0", default-features = false, features = ["async-io", "blocking"] }
 resvg = { version = "0.51", default-features = false }

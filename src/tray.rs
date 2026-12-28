@@ -150,12 +150,14 @@ fn label(text: &str) -> String {
     text.replace('_', "__")
 }
 
-fn run<const MENU: bool>(action: Action) -> Box<dyn Fn(&mut NmTray<MENU>) + Send> {
-    Box::new(move |tray| tray.backend.dispatch(action.clone()))
+fn run<const MENU: bool>(action: Action) -> Box<dyn Fn(&mut NmTray<MENU>, Option<String>) + Send> {
+    Box::new(move |tray, _| tray.backend.dispatch(action.clone()))
 }
 
-fn open<const MENU: bool>(command: Command) -> Box<dyn Fn(&mut NmTray<MENU>) + Send> {
-    Box::new(move |tray| tray.send(command.clone()))
+fn open<const MENU: bool>(
+    command: Command,
+) -> Box<dyn Fn(&mut NmTray<MENU>, Option<String>) + Send> {
+    Box::new(move |tray, _| tray.send(command.clone()))
 }
 
 impl<const MENU: bool> ksni::Tray for NmTray<MENU> {
@@ -194,11 +196,11 @@ impl<const MENU: bool> ksni::Tray for NmTray<MENU> {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         self.send(Command::Toggle(None));
     }
 
-    fn secondary_activate(&mut self, _x: i32, _y: i32) {
+    fn secondary_activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         self.send(Command::Toggle(None));
     }
 

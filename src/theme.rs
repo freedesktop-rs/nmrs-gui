@@ -8,6 +8,7 @@ use gpui_kit::*;
 use serde_json::{Map, Value, json};
 
 use crate::config::Appearance;
+use crate::system_font;
 
 struct Palette {
     name: &'static str,
@@ -483,6 +484,23 @@ pub fn resolve_name(appearance: &Appearance, dark: bool) -> String {
     }
 }
 
+/// The `text_sm` size relative to the base text size.
+pub const TEXT_SM: f32 = 0.875;
+
+/// Most of the UI is `text_sm`, so that's the size matched to the system.
+fn font_size(appearance: &Appearance, system: Option<&system_font::SystemFont>) -> f32 {
+    system
+        .map_or(appearance.font_size, |system| system.size / TEXT_SM)
+        .clamp(10.0, 24.0)
+}
+
+/// GPUI draws only the default weight of a variable font (ex. GNOME's Adwaita Sans).
+pub fn has_bold_face(cx: &App, family: &str) -> bool {
+    let text = cx.text_system();
+    let family = SharedString::from(family.to_string());
+    text.resolve_font(&font(family.clone())) != text.resolve_font(&font(family).bold())
+}
+
 pub fn apply(appearance: &Appearance, window: Option<&mut Window>, cx: &mut App) {
     let dark = window
         .as_ref()
@@ -502,16 +520,24 @@ pub fn apply(appearance: &Appearance, window: Option<&mut Window>, cx: &mut App)
 
     let config = with_overrides(&config, appearance);
     let mode = config.mode;
+    let system = cx
+        .try_global::<system_font::Current>()
+        .and_then(|c| c.0.clone())
+        .filter(|_| appearance.system_font);
+    let family = match &system {
+        Some(system) => system.family.clone().filter(|f| has_bold_face(cx, f)),
+        None => appearance.font_family.clone().filter(|f| !f.is_empty()),
+    }
+    .map(SharedString::from)
+    .or_else(|| config.font_family.clone())
+    .unwrap_or_else(|| ".SystemUIFont".into());
 
     let theme = Theme::global_mut(cx);
     theme.apply_config(&config);
     theme.mode = mode;
-    theme.font_size = px(appearance.font_size.clamp(10.0, 24.0));
+    theme.font_size = px(font_size(appearance, system.as_ref()));
     theme.radius = px(appearance.radius.clamp(0.0, 24.0));
     theme.radius_lg = px((appearance.radius * 1.5).clamp(0.0, 32.0));
-    if let Some(family) = appearance.font_family.as_ref().filter(|f| !f.is_empty()) {
-        theme.font_family = family.clone().into();
-    }
     let opacity = appearance.opacity.clamp(0.0, 1.0);
     if opacity < 1.0 {
         theme.colors.background = theme.colors.background.opacity(opacity);
@@ -519,6 +545,9 @@ pub fn apply(appearance: &Appearance, window: Option<&mut Window>, cx: &mut App)
         theme.colors.title_bar = theme.colors.title_bar.opacity(opacity);
         theme.colors.list = theme.colors.list.opacity(0.0);
     }
+    // `apply_config` keeps the previous family, and only `update` makes
+    // gpui-component resolve `.SystemUIFont` again.
+    Theme::update(cx, |theme| theme.font_family = family);
     cx.refresh_windows();
 }
 
@@ -617,6 +646,22 @@ mod tests {
             ..Default::default()
         };
         assert!(Rc::ptr_eq(&with_overrides(&base, &appearance), &base));
+    }
+
+    #[::core::prelude::v1::test]
+    fn system_font_size_matches_small_text() {
+        let appearance = Appearance::default();
+        let system = system_font::SystemFont {
+            family: None,
+            size: 14.0,
+        };
+        assert_eq!(font_size(&appearance, Some(&system)), 16.0);
+        assert_eq!(font_size(&appearance, None), 14.0);
+        let scaled = system_font::SystemFont {
+            family: None,
+            size: 28.0,
+        };
+        assert_eq!(font_size(&appearance, Some(&scaled)), 24.0);
     }
 
     #[::core::prelude::v1::test]

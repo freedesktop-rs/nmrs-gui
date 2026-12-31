@@ -390,13 +390,15 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
     let (detail, fixed) = match (a.system_font, current) {
         (false, _) => (None, true),
         (true, Some(Some(font))) => {
-            let size = f32::from(cx.theme().font_size) * theme::TEXT_SM;
+            let size = f32::from(cx.theme().font_size);
             let detail = match font.family.as_deref() {
                 Some(family) if theme::has_bold_face(cx, family) => {
-                    format!("{family}, {size:.1}px")
+                    format!("{family}, text size {size:.0}")
                 }
-                Some(family) => format!("{size:.1}px, default font as {family} can't be used"),
-                None => format!("Default font, {size:.1}px"),
+                Some(family) => {
+                    format!("Text size {size:.0}, default font as {family} can't be used")
+                }
+                None => format!("Default font, text size {size:.0}"),
             };
             (Some(detail), false)
         }

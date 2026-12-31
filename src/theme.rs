@@ -484,13 +484,10 @@ pub fn resolve_name(appearance: &Appearance, dark: bool) -> String {
     }
 }
 
-/// The `text_sm` size relative to the base text size.
-pub const TEXT_SM: f32 = 0.875;
-
 /// Most of the UI is `text_sm`, so that's the size matched to the system.
 fn font_size(appearance: &Appearance, system: Option<&system_font::SystemFont>) -> f32 {
     system
-        .map_or(appearance.font_size, |system| system.size / TEXT_SM)
+        .map_or(appearance.font_size, |system| system.size / 0.875)
         .clamp(10.0, 24.0)
 }
 

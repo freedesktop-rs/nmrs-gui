@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use crate::app::{NmApp, input, set, value};
 use crate::config::{Config, Density, LayoutMode, Page, SignalStyle, Sort};
+use crate::system_font;
 use crate::theme;
 use crate::ui::kit;
 
@@ -29,7 +30,7 @@ pub struct AppearanceUi {
 impl AppearanceUi {
     pub fn new(config: &Config, window: &mut Window, cx: &mut Context<NmApp>) -> Self {
         let accent = input("#7aa2ff", false, window, cx);
-        let font = input("System default", false, window, cx);
+        let font = input("Default", false, window, cx);
         let this = Self { accent, font };
         this.sync(config, window, cx);
         this
@@ -377,33 +378,79 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
     let radius = a.radius;
     let opacity = a.opacity;
 
+    let font_mode = if a.system_font {
+        Mode::System
+    } else {
+        Mode::Fixed
+    };
+    let current = cx
+        .try_global::<system_font::Current>()
+        .map(|c| c.0.as_ref());
+    // The fixed rows stay while they're the ones in effect.
+    let (detail, fixed) = match (a.system_font, current) {
+        (false, _) => (None, true),
+        (true, Some(Some(font))) => {
+            let size = f32::from(cx.theme().font_size) * theme::TEXT_SM;
+            let detail = match font.family.as_deref() {
+                Some(family) if theme::has_bold_face(cx, family) => {
+                    format!("{family}, {size:.1}px")
+                }
+                Some(family) => format!("{size:.1}px, default font as {family} can't be used"),
+                None => format!("Default font, {size:.1}px"),
+            };
+            (Some(detail), false)
+        }
+        (true, Some(None)) => (
+            Some("No desktop font found, using the fixed one".into()),
+            true,
+        ),
+        (true, None) => (Some("Reading desktop settings".into()), false),
+    };
+
     let style = kit::card(cx)
         .child(kit::setting_row(
-            "Font",
-            None,
-            div()
-                .w(px(200.))
-                .child(Input::new(&app.appearance.font).small()),
+            "Font source",
+            detail,
+            kit::segmented(
+                "font-mode",
+                &[(Mode::System, "Follow system"), (Mode::Fixed, "Fixed")],
+                font_mode,
+                cx,
+                |this, m, window, cx| {
+                    this.update_config(window, cx, |c| c.appearance.system_font = m == Mode::System)
+                },
+            ),
             0,
             cx,
         ))
-        .child(kit::setting_row(
-            "Text size",
-            None,
-            stepper(
-                "font-size",
-                format!("{font_size:.0}"),
-                |this, d, window, cx| {
-                    this.update_config(window, cx, |c| {
-                        c.appearance.font_size =
-                            (c.appearance.font_size + d as f32).clamp(10.0, 24.0)
-                    })
-                },
+        .when(fixed, |s| {
+            s.child(kit::setting_row(
+                "Font",
+                None,
+                div()
+                    .w(px(200.))
+                    .child(Input::new(&app.appearance.font).small()),
+                1,
                 cx,
-            ),
-            1,
-            cx,
-        ))
+            ))
+            .child(kit::setting_row(
+                "Text size",
+                None,
+                stepper(
+                    "font-size",
+                    format!("{font_size:.0}"),
+                    |this, d, window, cx| {
+                        this.update_config(window, cx, |c| {
+                            c.appearance.font_size =
+                                (c.appearance.font_size + d as f32).clamp(10.0, 24.0)
+                        })
+                    },
+                    cx,
+                ),
+                2,
+                cx,
+            ))
+        })
         .child(kit::setting_row(
             "Corner radius",
             None,
@@ -418,7 +465,7 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
                 },
                 cx,
             ),
-            2,
+            3,
             cx,
         ))
         .child(kit::setting_row(
@@ -439,7 +486,7 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
                 },
                 cx,
             ),
-            3,
+            4,
             cx,
         ))
         .child(kit::setting_row(
@@ -452,7 +499,7 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
                 cx,
                 |this, d, window, cx| this.update_config(window, cx, |c| c.appearance.density = d),
             ),
-            4,
+            5,
             cx,
         ))
         .child(kit::setting_row(
@@ -465,7 +512,7 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
                 cx,
                 |this, m, window, cx| this.update_config(window, cx, |c| c.layout.mode = m),
             ),
-            5,
+            6,
             cx,
         ))
         .when(app.compositor.is_some(), |s| {
@@ -479,7 +526,7 @@ pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> 
                         this.update_config(window, cx, |c| c.layout.floating = Some(on));
                         this.apply_floating(on, std::time::Duration::ZERO, window, cx);
                     })),
-                6,
+                7,
                 cx,
             ))
         });

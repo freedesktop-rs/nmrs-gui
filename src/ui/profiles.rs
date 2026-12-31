@@ -734,7 +734,8 @@ fn render_editor(app: &NmApp, compact: bool, cx: &mut Context<NmApp>) -> Div {
 use gpui_kit::component::button::{Button, ButtonVariants};
 
 pub fn single_pane(app: &NmApp, window: &Window) -> bool {
-    app.config.layout.mode == LayoutMode::Compact || window.viewport_size().width < px(1000.)
+    app.config.layout.mode == LayoutMode::Compact
+        || window.viewport_size().width < window.rem_size() * (1000. / 14.)
 }
 
 pub fn render(app: &mut NmApp, window: &mut Window, cx: &mut Context<NmApp>) -> AnyElement {

@@ -504,9 +504,12 @@ impl NmApp {
         let pages = self.config.layout.pages.clone();
         div()
             .v_flex()
-            .w(px(204.))
+            .w(rems(204. / 14.))
             .h_full()
             .flex_shrink_0()
+            // Leaves room for the page in a narrow window with large text.
+            .max_w(relative(0.6))
+            .overflow_hidden()
             .bg(theme.sidebar)
             .border_r_1()
             .border_color(theme.sidebar_border)

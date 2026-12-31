@@ -230,6 +230,7 @@ dark_theme = "nmrs Dark"
 accent = "#7aa2ff"         # omit to use the theme's accent
 font_family = "Inter"
 font_size = 14.0
+system_font = false        # true to use the desktop's GTK font
 radius = 8.0
 opacity = 1.0
 density = "comfortable"    # compact, comfortable, spacious

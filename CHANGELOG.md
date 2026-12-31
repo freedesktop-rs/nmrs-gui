@@ -4,13 +4,13 @@ All notable changes to the `nmrs-gui` crate will be documented in this file.
 
 ## [Unreleased]
 ### Added
-- `appearance.system_font` follows the desktop's GTK font and text scaling, from the settings portal, dconf, `settings.ini` or GSettings, since only some portal backends serve them. Changes apply while running ([#TODO](https://github.com/freedesktop-rs/nmrs-gui/pull/TODO))
+- `appearance.system_font` follows the desktop's GTK font and text scaling, from the settings portal, dconf, `settings.ini` or GSettings, since only some portal backends serve them. Changes apply while running ([#125](https://github.com/freedesktop-rs/nmrs-gui/pull/125))
 
 ### Changed
-- The sidebar widens with the text size since larger text got cut off ([#TODO](https://github.com/freedesktop-rs/nmrs-gui/pull/TODO))
+- The sidebar widens with the text size since larger text got cut off ([#125](https://github.com/freedesktop-rs/nmrs-gui/pull/125))
 
 ### Fixed
-- Clearing the font on the Appearance page restores the default without a restart, since applying a theme kept the previous family ([#TODO](https://github.com/freedesktop-rs/nmrs-gui/pull/TODO))
+- Clearing the font on the Appearance page restores the default without a restart, since applying a theme kept the previous family ([#125](https://github.com/freedesktop-rs/nmrs-gui/pull/125))
 
 ## [2.3.0] - 2026-11-28
 ### Added

@@ -6,6 +6,7 @@ mod config;
 mod ipc;
 mod model;
 mod status;
+mod system_font;
 mod theme;
 mod tray;
 mod ui;

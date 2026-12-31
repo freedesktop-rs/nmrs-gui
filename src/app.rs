@@ -15,6 +15,7 @@ use crate::backend::Backend;
 use crate::compositor::Compositor;
 use crate::config::{Config, LayoutMode, Page, Store};
 use crate::model::{Action, Reachability, State};
+use crate::system_font;
 use crate::theme;
 use crate::ui::{kit, network, profiles, secrets, vpn, wifi};
 
@@ -67,6 +68,8 @@ pub struct NmApp {
     pub subscriptions: Vec<Subscription>,
     pub app_id: String,
     pub compositor: Option<Compositor>,
+    font_stamp: Option<system_font::Stamp>,
+    font_read: Option<Task<()>>,
     focus: FocusHandle,
 }
 
@@ -106,6 +109,8 @@ impl NmApp {
             subscriptions: Vec::new(),
             app_id,
             compositor: Compositor::detect(),
+            font_stamp: None,
+            font_read: None,
             focus,
         };
         app.subscribe_inputs(window, cx);
@@ -117,6 +122,7 @@ impl NmApp {
 
         app.watch_events(window, cx);
         app.watch_files(window, cx);
+        app.sync_system_font(window, cx);
         app.refresh(cx);
         if let Some(floating) = app.config.layout.floating {
             app.apply_floating(floating, Duration::from_millis(200), window, cx);
@@ -164,6 +170,7 @@ impl NmApp {
                         }
                         dirty = true;
                     }
+                    this.sync_system_font(window, cx);
                     if this.store.changed() {
                         match this.store.load() {
                             Ok(config) => {
@@ -335,7 +342,30 @@ impl NmApp {
             window.push_notification(Notification::error(err).title("Config not saved"), cx);
         }
         theme::apply(&self.config.appearance, Some(window), cx);
+        self.sync_system_font(window, cx);
         cx.notify();
+    }
+
+    fn sync_system_font(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.config.appearance.system_font {
+            self.font_stamp = None;
+            return;
+        }
+        let stamp = system_font::stamp();
+        if self.font_stamp.as_ref() == Some(&stamp) {
+            return;
+        }
+        self.font_stamp = Some(stamp);
+        let read = cx.background_executor().spawn(system_font::read());
+        self.font_read = Some(cx.spawn_in(window, async move |this, cx| {
+            let font = read.await;
+            this.update_in(cx, |this, window, cx| {
+                cx.set_global(system_font::Current(font));
+                theme::apply(&this.config.appearance, Some(window), cx);
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
